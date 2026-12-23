@@ -1,0 +1,51 @@
+# Network device audit for Wazuh
+
+A Wazuh dashboard add-on that audits network device configurations. It covers firewalls, switches,
+routers and access points from 25 platforms. Results include:
+
+- misconfigurations, each with evidence and a suggested fix
+- firmware CVEs, from NVD, CISA KEV and FIRST EPSS
+- the NIST SP 800-53, PCI DSS, ISO 27001 and CIS controls each finding affects
+- what could and couldn't be assessed for each device
+- accepted risks, before/after comparison of two exports, and PDF, HTML and Excel reports
+
+It appears in the Wazuh menu under **Endpoint security > Network device audit**. It uses the
+dashboard's own sign-in, and saves every audit to the Wazuh indexer (`netaudit-audits`,
+`netaudit-findings`). Discover, dashboards, alerting and scheduled reports then work on network
+device findings too.
+
+Built for **Wazuh 5.0.0** (OpenSearch Dashboards 3.6.0).
+
+## How it is put together
+
+| Folder | What it is |
+|---|---|
+| `plugin/` | The Wazuh dashboard plugin (OpenSearch Dashboards plugin `netauditDashboards`): the app's screens, plus server routes that call the engine and write results to the indexer as the signed-in user. |
+| `engine/` | A copy of the [net-inspector](https://github.com/Harry4share/net-inspector) engine, unmodified. `engine/ENGINE_VERSION` says which version. |
+| `engine_api.py` | Runs that engine as a localhost API for the plugin: every request needs the shared token, and the engine's own web UI is never served. |
+| `scripts/` | `install-engine.sh` (service on the Wazuh host), `build-plugin.sh` (plugin zip for a dashboard version), `update-engine.sh` (copy in a newer net-inspector). |
+
+net-inspector remains a separate, standalone product. This add-on carries its own copy of the
+engine, so the two are released and versioned independently.
+
+## Install
+
+See [docs/INSTALL.md](docs/INSTALL.md). In short:
+
+1. Copy this repository to the Wazuh dashboard host and run `sudo ./scripts/install-engine.sh`.
+2. Install the plugin:
+   ```bash
+   sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install file:///tmp/netauditDashboards-3.6.0.zip
+   ```
+   Then restart `wazuh-dashboard`.
+
+## Updating the engine
+
+```bash
+./scripts/update-engine.sh /path/to/net-inspector v0.8.0   # a tag or commit of net-inspector
+python3 -m unittest discover -s tests
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

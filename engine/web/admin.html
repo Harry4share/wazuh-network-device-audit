@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration</title>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/brand.js" defer></script>
+<script src="/strength.js" defer></script>
+<script src="/admin.js" defer></script>
+</head>
+<body data-page="admin">
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" class="logo" alt="" hidden>
+    <div class="brand-text">
+      <h1 id="brandName">netaudit</h1>
+      <span class="tagline">Administration</span>
+    </div>
+  </div>
+  <a class="btn ghost small" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to workbench</a>
+  <div id="userBox" class="user" hidden>
+    <span id="avatar" class="avatar" aria-hidden="true"></span>
+    <span class="user-meta"><span id="userName" class="user-name"></span><span id="userRole" class="role-tag"></span></span>
+    <button id="signOut" class="btn small" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="admin">
+  <nav class="admin-nav" aria-label="Administration">
+    <a href="#users" id="navUsers" class="nav-item" data-admin>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>
+      <span>Users</span><span id="userCount" class="count"></span></a>
+    <a href="#branding" id="navBranding" class="nav-item" data-admin>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01 M17 11h.01"/></svg>
+      <span>Branding</span></a>
+    <a href="#account" id="navAccount" class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 15v2"/></svg>
+      <span>My account</span></a>
+  </nav>
+
+  <!-- USERS -->
+  <section id="users" class="admin-section" hidden aria-labelledby="usersTitle">
+    <header class="section-head">
+      <div>
+        <h2 id="usersTitle">Users</h2>
+        <p>People who can sign in. <strong>Administrators</strong> also manage users and branding; <strong>analysts</strong> upload and analyse configurations.</p>
+      </div>
+    </header>
+    <div id="openBanner" class="banner" hidden>
+      <strong>Sign-in is off.</strong> The workbench only listens on this computer and has no accounts. Adding the first account (an administrator) turns sign-in on; you'll sign in with it straight away.
+    </div>
+
+    <div class="panel-card">
+      <table class="users-table">
+        <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Signed in</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+      <p id="noUsers" class="muted-row" hidden>No accounts yet.</p>
+    </div>
+
+    <form id="addForm" class="panel-card add-user" novalidate>
+      <h3>Add a user</h3>
+      <div class="form-grid">
+        <div class="field">
+          <label for="newName">Username</label>
+          <div class="input"><input id="newName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required></div>
+        </div>
+        <div class="field">
+          <label for="newRole">Role</label>
+          <select id="newRole" class="select"><option value="analyst">Analyst</option><option value="admin">Administrator</option></select>
+        </div>
+        <div class="field span-2">
+          <label for="newPass">Password</label>
+          <div class="input-row">
+            <div class="input grow"><input id="newPass" type="password" autocomplete="new-password" required aria-describedby="newMeter"></div>
+            <button id="genNew" class="btn" type="button">Generate</button>
+            <button id="copyNew" class="btn" type="button" hidden>Copy</button>
+          </div>
+          <div class="meter" id="newMeter"><span class="meter-bar"><span id="newFill"></span></span><span id="newText">At least 12 characters</span></div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <p class="hint">Share the password with the person over a separate channel. They can change it under My account.</p>
+        <button id="addBtn" class="btn primary" type="submit">Add user</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- BRANDING -->
+  <section id="branding" class="admin-section" hidden aria-labelledby="brandingTitle">
+    <header class="section-head">
+      <div>
+        <h2 id="brandingTitle">Branding</h2>
+        <p>Name, colours and logo used on the sign-in page, the workbench, HTML reports and remediation scripts.</p>
+      </div>
+    </header>
+    <div class="brand-grid">
+      <form id="brandForm" class="brand-form" novalidate>
+        <fieldset class="panel-card">
+          <legend>Identity</legend>
+          <div class="field"><label for="bName">Product name</label><div class="input"><input id="bName" maxlength="160" required></div></div>
+          <div class="field"><label for="bTagline">Tagline</label><div class="input"><input id="bTagline" maxlength="160"></div></div>
+          <div class="field"><label for="bCompany">Company</label><div class="input"><input id="bCompany" maxlength="160"></div>
+            <span class="hint">Shown under the sign-in form and on reports.</span></div>
+        </fieldset>
+
+        <fieldset class="panel-card">
+          <legend>Colour</legend>
+          <div class="color-row">
+            <div class="field">
+              <label for="bAccentHex">Accent</label>
+              <div class="color-input"><input id="bAccent" type="color" aria-label="Pick accent colour"><div class="input"><input id="bAccentHex" maxlength="7" spellcheck="false"></div></div>
+            </div>
+            <div class="field">
+              <label for="bDarkHex">Accent in dark mode</label>
+              <div class="color-input"><input id="bDark" type="color" aria-label="Pick dark-mode accent colour"><div class="input"><input id="bDarkHex" maxlength="7" spellcheck="false" placeholder="same as accent"></div></div>
+            </div>
+          </div>
+          <div class="swatches" id="swatches" aria-label="Suggested colours"></div>
+          <p id="contrast" class="hint"></p>
+        </fieldset>
+
+        <fieldset class="panel-card">
+          <legend>Images</legend>
+          <div class="image-row">
+            <div class="image-box" id="logoBox"><img id="logoPrev" alt="Logo preview" hidden><span id="logoEmpty">No logo</span></div>
+            <div class="image-meta">
+              <strong>Logo</strong>
+              <span class="hint">PNG, SVG, JPG or WebP up to 512 KB. A wide logo on a transparent background works best.</span>
+              <div class="image-actions">
+                <label class="btn small file-btn">Upload<input id="logoFile" type="file" accept=".png,.svg,.jpg,.jpeg,.webp,.gif,image/*"></label>
+                <button id="logoRemove" class="btn small ghost" type="button">Remove</button>
+              </div>
+            </div>
+          </div>
+          <div class="image-row">
+            <div class="image-box small" id="favBox"><img id="favPrev" alt="Favicon preview" hidden><span id="favEmpty">None</span></div>
+            <div class="image-meta">
+              <strong>Browser tab icon</strong>
+              <span class="hint">Square PNG, ICO or SVG, 32 × 32 or larger.</span>
+              <div class="image-actions">
+                <label class="btn small file-btn">Upload<input id="favFile" type="file" accept=".png,.ico,.svg,image/*"></label>
+                <button id="favRemove" class="btn small ghost" type="button">Remove</button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="panel-card">
+          <legend>Reports</legend>
+          <div class="field"><label for="bRTitle">Report title</label><div class="input"><input id="bRTitle" maxlength="160"></div></div>
+          <div class="field"><label for="bRFooter">Report footer</label><div class="input"><input id="bRFooter" maxlength="160" placeholder="e.g. Confidential – prepared for internal use"></div></div>
+        </fieldset>
+
+        <div class="save-bar">
+          <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+          <button id="discard" class="btn ghost" type="button" disabled>Discard</button>
+          <button id="saveBrand" class="btn primary" type="submit" disabled>Save branding</button>
+        </div>
+      </form>
+
+      <aside class="preview" aria-label="Live preview">
+        <span class="preview-label">Live preview</span>
+        <div class="pv" id="pv">
+          <div class="pv-top">
+            <img class="pv-logo" id="pvLogo" alt="" hidden>
+            <strong id="pvName"></strong><span id="pvTag" class="pv-tag"></span>
+            <span class="pv-btn">Analyse devices</span>
+          </div>
+          <div class="pv-body">
+            <div class="pv-login">
+              <img class="pv-logo big" id="pvLogo2" alt="" hidden>
+              <strong id="pvName2"></strong>
+              <span class="pv-tag" id="pvTag2"></span>
+              <span class="pv-field"></span><span class="pv-field"></span>
+              <span class="pv-btn wide">Sign in</span>
+              <span class="pv-company" id="pvCompany"></span>
+            </div>
+            <div class="pv-report">
+              <span class="pv-report-bar"></span>
+              <strong id="pvRTitle"></strong>
+              <span class="pv-line"></span><span class="pv-line short"></span><span class="pv-line"></span>
+              <span class="pv-foot" id="pvRFoot"></span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section id="account" class="admin-section" hidden aria-labelledby="accountTitle">
+    <header class="section-head">
+      <div>
+        <h2 id="accountTitle">My account</h2>
+        <p id="accountLede">Change the password you sign in with. Your other sessions are signed out.</p>
+      </div>
+    </header>
+    <form id="pwForm" class="panel-card narrow" novalidate>
+      <div class="field"><label for="curPass">Current password</label><div class="input"><input id="curPass" type="password" autocomplete="current-password" required></div></div>
+      <div class="field"><label for="myPass">New password</label><div class="input"><input id="myPass" type="password" autocomplete="new-password" required aria-describedby="myMeter"></div>
+        <div class="meter" id="myMeter"><span class="meter-bar"><span id="myFill"></span></span><span id="myText">At least 12 characters</span></div></div>
+      <div class="field"><label for="myPass2">Confirm new password</label><div class="input"><input id="myPass2" type="password" autocomplete="new-password" required></div></div>
+      <div class="form-actions"><span></span><button id="pwBtn" class="btn primary" type="submit">Change password</button></div>
+    </form>
+  </section>
+</main>
+
+<dialog id="resetDlg" class="dlg" aria-labelledby="resetTitle">
+  <form method="dialog" id="resetForm" novalidate>
+    <h3 id="resetTitle">Reset password</h3>
+    <p class="dlg-text" id="resetText"></p>
+    <div class="field">
+      <label for="resetPass">New password</label>
+      <div class="input-row">
+        <div class="input grow"><input id="resetPass" type="text" autocomplete="new-password" spellcheck="false" required></div>
+        <button id="genReset" class="btn" type="button">Generate</button>
+        <button id="copyReset" class="btn" type="button">Copy</button>
+      </div>
+      <div class="meter" id="resetMeter"><span class="meter-bar"><span id="resetFill"></span></span><span id="resetText2">At least 12 characters</span></div>
+    </div>
+    <p class="login-error" id="resetErr" role="alert"></p>
+    <div class="dlg-actions"><button class="btn ghost" id="resetCancel" type="button">Cancel</button><button class="btn primary" id="resetOk" value="ok" type="submit">Reset password</button></div>
+  </form>
+</dialog>
+
+<dialog id="removeDlg" class="dlg" aria-labelledby="removeTitle">
+  <form method="dialog">
+    <h3 id="removeTitle">Remove user</h3>
+    <p class="dlg-text" id="removeText"></p>
+    <div class="dlg-actions"><button class="btn ghost" value="cancel">Cancel</button><button class="btn danger" value="ok">Remove</button></div>
+  </form>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

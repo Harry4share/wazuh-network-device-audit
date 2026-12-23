@@ -1,0 +1,6 @@
+dist/
+plugin/build/
+plugin/target/
+plugin/node_modules/
+__pycache__/
+*.pyc

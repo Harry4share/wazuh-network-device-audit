@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/brand.js" defer></script>
+<script src="/login.js" defer></script>
+</head>
+<body data-page="login">
+<div class="signin">
+  <section class="scene" aria-label="Animated network audit">
+    <div class="scene-top"><span class="dot"></span><span id="sceneStatus">Audit engine ready</span></div>
+
+    <svg class="topology" viewBox="40 30 560 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle class="grid-dot" cx="2" cy="2" r="1"/></pattern>
+        <linearGradient id="sweepGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3ccf7f" stop-opacity="0"/>
+          <stop offset=".55" stop-color="#3ccf7f" stop-opacity=".12"/>
+          <stop offset=".6" stop-color="#3ccf7f" stop-opacity=".5"/>
+          <stop offset=".62" stop-color="#3ccf7f" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect x="40" y="30" width="560" height="540" fill="url(#dots)"/>
+
+      <!-- links -->
+      <path class="link" d="M300 96 V168"/>
+      <path class="link" d="M300 206 V296"/>
+      <path class="link" d="M346 187 H476"/>
+      <path class="link" d="M300 334 V360 H150 V410"/>
+      <path class="link" d="M300 360 H450 V410"/>
+      <path class="link" d="M150 448 V500"/>
+      <path class="link" d="M450 448 V500"/>
+
+      <!-- internet -->
+      <g class="node">
+        <ellipse class="cloud" cx="300" cy="72" rx="48" ry="24"/>
+        <text x="300" y="76" text-anchor="middle">Internet</text>
+      </g>
+
+      <!-- row 1: firewall, branch router -->
+      <g class="node r1">
+        <rect class="halo" x="250" y="164" width="100" height="46" rx="7"/>
+        <rect class="ear" x="250" y="172" width="4" height="22" rx="1"/><rect class="ear" x="346" y="172" width="4" height="22" rx="1"/>
+        <rect class="body" x="254" y="168" width="92" height="38" rx="5"/>
+        <text x="266" y="191">Firewall</text>
+        <circle class="led" cx="324" cy="187" r="3"/><circle class="led idle" cx="334" cy="187" r="3"/>
+      </g>
+      <g class="node r1">
+        <rect class="halo" x="472" y="164" width="100" height="46" rx="7"/>
+        <rect class="ear" x="472" y="172" width="4" height="22" rx="1"/><rect class="ear" x="568" y="172" width="4" height="22" rx="1"/>
+        <rect class="body" x="476" y="168" width="92" height="38" rx="5"/>
+        <text x="488" y="191">Router</text>
+        <circle class="led" cx="546" cy="187" r="3"/><circle class="led idle" cx="556" cy="187" r="3"/>
+      </g>
+
+      <!-- row 2: core switch -->
+      <g class="node r2">
+        <rect class="halo" x="250" y="292" width="100" height="46" rx="7"/>
+        <rect class="ear" x="250" y="300" width="4" height="22" rx="1"/><rect class="ear" x="346" y="300" width="4" height="22" rx="1"/>
+        <rect class="body" x="254" y="296" width="92" height="38" rx="5"/>
+        <rect class="port" x="264" y="321" width="6" height="5" rx="1"/><rect class="port" x="273" y="321" width="6" height="5" rx="1"/>
+        <rect class="port" x="282" y="321" width="6" height="5" rx="1"/><rect class="port" x="291" y="321" width="6" height="5" rx="1"/>
+        <text x="264" y="314">Core</text>
+        <circle class="led" cx="324" cy="315" r="3"/><circle class="led idle" cx="334" cy="315" r="3"/>
+      </g>
+
+      <!-- row 3: access switches -->
+      <g class="node r3">
+        <rect class="halo" x="100" y="406" width="100" height="46" rx="7"/>
+        <rect class="ear" x="100" y="414" width="4" height="22" rx="1"/><rect class="ear" x="196" y="414" width="4" height="22" rx="1"/>
+        <rect class="body" x="104" y="410" width="92" height="38" rx="5"/>
+        <rect class="port" x="114" y="435" width="6" height="5" rx="1"/><rect class="port" x="123" y="435" width="6" height="5" rx="1"/><rect class="port" x="132" y="435" width="6" height="5" rx="1"/>
+        <text x="114" y="428">Access</text>
+        <circle class="led" cx="174" cy="429" r="3"/><circle class="led idle" cx="184" cy="429" r="3"/>
+      </g>
+      <g class="node r3">
+        <rect class="halo" x="400" y="406" width="100" height="46" rx="7"/>
+        <rect class="ear" x="400" y="414" width="4" height="22" rx="1"/><rect class="ear" x="496" y="414" width="4" height="22" rx="1"/>
+        <rect class="body" x="404" y="410" width="92" height="38" rx="5"/>
+        <rect class="port" x="414" y="435" width="6" height="5" rx="1"/><rect class="port" x="423" y="435" width="6" height="5" rx="1"/><rect class="port" x="432" y="435" width="6" height="5" rx="1"/>
+        <text x="414" y="428">Access</text>
+        <circle class="led" cx="474" cy="429" r="3"/><circle class="led idle" cx="484" cy="429" r="3"/>
+      </g>
+
+      <!-- row 4: access point, servers -->
+      <g class="node r4">
+        <rect class="halo" x="112" y="496" width="76" height="40" rx="7"/>
+        <rect class="body" x="116" y="500" width="68" height="32" rx="14"/>
+        <text x="132" y="520">AP</text>
+        <circle class="led" cx="168" cy="516" r="3"/>
+        <path class="wave" d="M196 509 a9 9 0 0 1 0 14"/><path class="wave" d="M203 504 a15 15 0 0 1 0 24"/>
+      </g>
+      <g class="node r4">
+        <rect class="halo" x="406" y="496" width="88" height="56" rx="7"/>
+        <rect class="body" x="410" y="500" width="80" height="48" rx="5"/>
+        <rect class="port" x="420" y="510" width="40" height="4" rx="1"/><rect class="port" x="420" y="520" width="40" height="4" rx="1"/><rect class="port" x="420" y="530" width="40" height="4" rx="1"/>
+        <circle class="led" cx="474" cy="512" r="3"/>
+        <text x="420" y="563">Servers</text>
+      </g>
+
+      <!-- packets in flight -->
+      <circle class="pkt p1" r="3.2"/><circle class="pkt p2" r="3.2"/><circle class="pkt p3" r="3.2"/><circle class="pkt p4" r="3.2"/>
+      <circle class="pkt p5" r="3.2"/><circle class="pkt p6" r="3.2"/><circle class="pkt p7" r="3.2"/><circle class="pkt p8" r="3.2"/>
+
+      <!-- audit sweep -->
+      <rect class="sweep" x="40" y="0" width="560" height="120"/>
+    </svg>
+
+    <div class="scene-copy">
+      <h2>Every device, checked line by line.</h2>
+      <p>Firewalls, switches, routers and access points, reviewed against hardening rules and live vulnerability feeds.</p>
+    </div>
+  </section>
+
+  <main class="signin-panel">
+    <div class="signin-card" id="card">
+      <img id="brandLogo" class="signin-logo" alt="" hidden>
+      <h1 id="brandName">netaudit</h1>
+      <p id="brandTagline" class="signin-tagline">Sign in to continue</p>
+
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="u">Username</label>
+          <div class="input"><input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        </div>
+        <div class="field">
+          <label for="p">Password</label>
+          <div class="input">
+            <input id="p" name="password" type="password" autocomplete="current-password" required>
+            <button class="reveal" id="reveal" type="button" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span id="caps" class="caps" hidden>Caps Lock is on</span>
+        </div>
+        <button id="signIn" class="btn primary signin-btn" type="submit"><span id="signInLabel">Sign in</span></button>
+        <p id="loginError" class="login-error" role="alert"></p>
+      </form>
+
+      <div class="signin-foot">
+        <span id="brandCompany" hidden></span>
+        <span>Authorised users only. Sign-ins are logged.</span>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "netaudit-dashboards",
+  "version": "1.0.0",
+  "description": "Network device configuration audit for the Wazuh dashboard (netaudit add-on)",
+  "license": "MIT",
+  "private": true,
+  "opensearchDashboards": {
+    "version": "3.6.0",
+    "templateVersion": "1.0.0"
+  },
+  "scripts": {
+    "build": "yarn plugin-helpers build",
+    "plugin-helpers": "../../scripts/use_node ../../scripts/plugin_helpers",
+    "osd": "../../scripts/use_node ../../scripts/osd"
+  }
+}

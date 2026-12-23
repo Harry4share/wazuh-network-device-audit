@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>netaudit</title>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/brand.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body data-page="app">
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" class="logo" alt="" hidden>
+    <div class="brand-text">
+      <h1 id="brandName">netaudit</h1>
+      <span id="brandTagline" class="tagline" hidden></span>
+    </div>
+  </div>
+  <span id="feedPill" class="feed-pill"><span id="feedDot" class="dot"></span><span id="feedText">Checking feeds…</span></span>
+  <button id="refreshFeeds" class="btn ghost icon-btn" type="button" title="Refresh vulnerability feeds" aria-label="Refresh vulnerability feeds"></button>
+  <a id="adminLink" class="btn ghost small" href="/admin" hidden></a>
+  <div id="userBox" class="user" hidden>
+    <span id="avatar" class="avatar" aria-hidden="true"></span>
+    <span id="userName" class="user-name"></span>
+    <button id="signOut" class="btn small" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar" aria-labelledby="devicesTitle">
+    <div class="side-head">
+      <h2 id="devicesTitle">Devices</h2>
+      <span id="devCount" class="count">0</span>
+      <button id="addBtn" class="btn small" type="button">Add files</button>
+    </div>
+    <div class="side-body">
+      <label id="drop" class="drop">
+        <input id="fileInput" type="file" multiple aria-label="Add configuration files">
+        <span id="dropIcon" aria-hidden="true"></span>
+        <strong id="dropTitle">Drop configuration files</strong>
+        <span>Running configs, backups and exports from firewalls, switches, routers and access points.</span>
+      </label>
+      <p class="privacy"><span id="lockIcon" aria-hidden="true"></span>Analysed in memory, never stored on the server.</p>
+      <button id="overviewRow" class="overview-row" type="button" hidden></button>
+      <ol id="rack" class="rack" aria-label="Device rack"></ol>
+    </div>
+    <div class="side-foot">
+      <label class="check"><input id="checkVulns" type="checkbox" checked><span>Check firmware against NVD, CISA KEV and EPSS</span></label>
+      <button id="analyze" class="btn primary" type="button" disabled>Analyse devices</button>
+      <div id="progress" class="progress" hidden><span></span></div>
+      <p id="status" class="status" role="status"></p>
+    </div>
+  </aside>
+
+  <section id="detail" class="detail" aria-live="polite"></section>
+</main>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

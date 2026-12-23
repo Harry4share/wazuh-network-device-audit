@@ -1,0 +1,9 @@
+.ndaApp { padding: 16px 24px 48px; }
+.ndaPre { white-space: pre-wrap; word-break: break-word; }
+.ndaSevBar { display: flex; gap: 6px; flex-wrap: wrap; }
+.ndaFinding .euiAccordion__button { width: 100%; }
+.ndaFindingTitle { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ndaMuted { color: #69707d; }
+.ndaDiffAdd { color: #017d73; }
+.ndaDiffDel { color: #bd271e; }
+.ndaDiff { max-height: 420px; overflow: auto; font-family: monospace; font-size: 12px; white-space: pre; }
