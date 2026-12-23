@@ -35,7 +35,8 @@ See [docs/INSTALL.md](docs/INSTALL.md). In short:
 1. Copy this repository to the Wazuh dashboard host and run `sudo ./scripts/install-engine.sh`.
 2. Install the plugin:
    ```bash
-   sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install file:///tmp/netauditDashboards-3.6.0.zip
+   sudo /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install file:///tmp/netauditDashboards-3.6.0.zip --allow-root
+   sudo chown -R wazuh-dashboard:wazuh-dashboard /usr/share/wazuh-dashboard/plugins/netauditDashboards
    ```
    Then restart `wazuh-dashboard`.
 

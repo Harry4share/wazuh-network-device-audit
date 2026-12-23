@@ -1,0 +1,6 @@
+# Scripts must keep Unix line endings even when checked out or archived on Windows
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.zip binary
+*.png binary

@@ -52,8 +52,9 @@ internet access, copy a feed cache there and add `--offline` to `ExecStart` in
 ## 2. Install the plugin
 
 ```bash
-sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install \
-  file:///tmp/netauditDashboards-3.6.0.zip
+sudo /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install \
+  file:///tmp/netauditDashboards-3.6.0.zip --allow-root
+sudo chown -R wazuh-dashboard:wazuh-dashboard /usr/share/wazuh-dashboard/plugins/netauditDashboards
 sudo systemctl restart wazuh-dashboard
 ```
 
@@ -91,15 +92,16 @@ records the dashboard user who accepted it.
 - **Plugin:** remove the old build, install the new one, then restart the dashboard:
 
   ```bash
-  sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove netauditDashboards
-  sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install file:///path/to/new.zip
+  sudo /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove netauditDashboards --allow-root
+  sudo /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin install file:///path/to/new.zip --allow-root
+  sudo chown -R wazuh-dashboard:wazuh-dashboard /usr/share/wazuh-dashboard/plugins/netauditDashboards
   sudo systemctl restart wazuh-dashboard
   ```
 
 ## 5. Removing
 
 ```bash
-sudo -u wazuh-dashboard /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove netauditDashboards
+sudo /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove netauditDashboards --allow-root
 sudo systemctl restart wazuh-dashboard
 sudo systemctl disable --now netaudit-engine
 sudo rm -f /etc/systemd/system/netaudit-engine.service /etc/wazuh-dashboard/netaudit.token
