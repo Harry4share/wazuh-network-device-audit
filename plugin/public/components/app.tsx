@@ -84,6 +84,22 @@ function payload(d: Device) {
     version: d.version || '', extra: d.extra, output: d.output || '' };
 }
 
+// Binary downloads use the browser's fetch directly: core.http.fetch reads any response that isn't JSON
+// as text, which corrupts PDF and Excel bytes (blank pages, unreadable workbooks).
+async function postBinary(http: any, path: string, body: unknown): Promise<Blob> {
+  const res = await fetch(http.basePath.prepend(path), {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'osd-xsrf': 'true' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).message || msg; } catch (e) { /* not JSON */ }
+    throw new Error(msg);
+  }
+  return res.blob();
+}
+
 function saveBlob(data: any, filename: string, type: string) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = document.createElement('a');
@@ -171,9 +187,8 @@ export const NetauditApp = ({ core }: { core: CoreStart }) => {
   const report = async (kind: 'pdf' | 'html' | 'xlsx', results: any[], base: string) => {
     try { localStorage.setItem('netaudit.customer', customer); } catch (e) { /* ignore */ }
     try {
-      const res: any = await http.post(`${API}/report/${kind}`, { body: JSON.stringify({ results, customer }), asResponse: true });
-      const type = kind === 'pdf' ? 'application/pdf' : kind === 'html' ? 'text/html' : 'application/octet-stream';
-      saveBlob(res.body, `${base}.${kind}`, type);
+      const blob = await postBinary(http, `${API}/report/${kind}`, { results, customer });
+      saveBlob(blob, `${base}.${kind}`, blob.type);
     } catch (e) {
       toast.addDanger({ title: 'Report failed', text: errMsg(e) });
     }
@@ -653,8 +668,8 @@ function CompareModal({ data, onClose, customer, http, toast, payload, vulns }: 
   );
   const pdf = async () => {
     try {
-      const out: any = await http.post(`${API}/report/change`, { body: JSON.stringify({ check_vulns: vulns, before: payload(before), after: payload(after), customer }), asResponse: true });
-      saveBlob(out.body, `${res.after.hostname}-change-report.pdf`, 'application/pdf');
+      const blob = await postBinary(http, `${API}/report/change`, { check_vulns: vulns, before: payload(before), after: payload(after), customer });
+      saveBlob(blob, `${res.after.hostname}-change-report.pdf`, 'application/pdf');
     } catch (e) { toast.addDanger({ title: 'Change report failed', text: errMsg(e) }); }
   };
   return (
