@@ -38,7 +38,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from typing import Callable, Dict, List, Optional
 
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}

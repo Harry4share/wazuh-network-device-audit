@@ -23,7 +23,8 @@ MAX_DAYS = 366
 
 def key(hostname: str, check_id: str, title: str) -> str:
     t = re.sub(r"\d+", "N", (title or "").strip().lower())             # counts change between audits
-    return f"{(hostname or '').strip().lower()}|{check_id.strip().upper()}|{re.sub(r'\s+', ' ', t)}"
+    t = re.sub(r"\s+", " ", t)
+    return f"{(hostname or '').strip().lower()}|{check_id.strip().upper()}|{t}"
 
 
 class Store:
