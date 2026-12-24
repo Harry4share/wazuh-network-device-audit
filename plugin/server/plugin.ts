@@ -3,6 +3,7 @@ import { first } from 'rxjs/operators';
 import { CoreSetup, CoreStart, Logger, Plugin, PluginInitializerContext } from '../../../src/core/server';
 import { NetauditConfig } from '.';
 import { defineRoutes } from './routes';
+import { defineOtRoutes } from './routes/ot';
 
 export class NetauditPlugin implements Plugin<{}, {}> {
   private readonly logger: Logger;
@@ -26,7 +27,9 @@ export class NetauditPlugin implements Plugin<{}, {}> {
       this.logger.warn(`netaudit: engine token file ${conf.engineTokenFile} is missing or unreadable; ` +
         'the Network device audit app will report the engine as not configured');
     }
-    defineRoutes(core.http.createRouter(), conf, tokenFor, this.logger);
+    const router = core.http.createRouter();
+    defineRoutes(router, conf, tokenFor, this.logger);
+    defineOtRoutes(router, conf, tokenFor, this.logger);
     return {};
   }
 

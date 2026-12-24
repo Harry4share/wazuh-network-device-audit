@@ -71,6 +71,19 @@ netaudit.storeResults: true
 netaudit.maxUploadMb: 50
 ```
 
+## OT asset discovery
+
+The engine installed in step 1 also runs OT asset discovery; the plugin adds the app
+**Endpoint security > OT asset discovery**. Optional settings in `opensearch_dashboards.yml`:
+
+```yaml
+netaudit.ot.adminRoles: ["all_access", "netaudit_admin"]   # roles that get the Administration tab
+netaudit.ot.maxPcapMb: 2048                                 # largest capture the dashboard accepts
+```
+
+Captures are stored briefly under `/var/lib/netaudit-engine/ot`: keep free disk space of at least
+1.2 times the largest capture. See [OT-DISCOVERY.md](OT-DISCOVERY.md).
+
 ## 3. Permissions
 
 The plugin writes and reads the indices as the user who is signed in to the dashboard. The `admin`

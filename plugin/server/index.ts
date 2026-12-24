@@ -11,6 +11,13 @@ export const configSchema = schema.object({
   indexPrefix: schema.string({ defaultValue: 'netaudit' }),
   storeResults: schema.boolean({ defaultValue: true }),
   maxUploadMb: schema.number({ defaultValue: 50, min: 1, max: 200 }),
+  // OT asset discovery (passive PCAP analysis)
+  ot: schema.object({
+    // Wazuh/OpenSearch security roles (or backend roles) whose users get the Administration tab
+    adminRoles: schema.arrayOf(schema.string(), { defaultValue: ['all_access', 'netaudit_admin'] }),
+    // largest capture the dashboard will stream to the engine (the engine has its own limit too)
+    maxPcapMb: schema.number({ defaultValue: 2048, min: 1, max: 20480 }),
+  }),
 });
 export type NetauditConfig = TypeOf<typeof configSchema>;
 

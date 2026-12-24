@@ -4,3 +4,10 @@ plugin/target/
 plugin/node_modules/
 __pycache__/
 *.pyc
+
+# packet captures may contain credentials and customer data: never commit them
+*.pcap
+*.pcapng
+*.cap
+*.pcap.gz
+*.pcapng.gz

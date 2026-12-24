@@ -14,6 +14,12 @@ dashboard's own sign-in, and saves every audit to the Wazuh indexer (`netaudit-a
 `netaudit-findings`). Discover, dashboards, alerting and scheduled reports then work on network
 device findings too.
 
+A second app, **Endpoint security > OT asset discovery**, analyses packet captures passively: it
+builds an inventory of industrial devices (vendor, model, firmware, serial, role, zone and Purdue
+level), maps their communications, reports OT security findings mapped to MITRE ATT&CK for ICS and
+matches firmware against NVD, CISA KEV and EPSS. Administrators manage zones, authorized masters,
+the baseline and checks in its Administration tab. See [docs/OT-DISCOVERY.md](docs/OT-DISCOVERY.md).
+
 Built for **Wazuh 5.0.0** (OpenSearch Dashboards 3.6.0).
 
 ## How it is put together
@@ -22,7 +28,9 @@ Built for **Wazuh 5.0.0** (OpenSearch Dashboards 3.6.0).
 |---|---|
 | `plugin/` | The Wazuh dashboard plugin (OpenSearch Dashboards plugin `netauditDashboards`): the app's screens, plus server routes that call the engine and write results to the indexer as the signed-in user. |
 | `engine/` | A copy of the [net-inspector](https://github.com/Harry4share/net-inspector) engine, unmodified. `engine/ENGINE_VERSION` says which version. |
-| `engine_api.py` | Runs that engine as a localhost API for the plugin: every request needs the shared token, and the engine's own web UI is never served. |
+| `engine_api.py` | Runs that engine as a localhost API for the plugin: every request needs the shared token, and the engine's own web UI is never served. Also serves OT discovery under `/api/ot/`. |
+| `otdiscovery/` | OT asset discovery: capture reader, protocol dissectors, inventory, findings, firmware matching, reports, analysis jobs and administrator settings. Standard library only. |
+| `tools/build_ot_refdata.py` | Regenerates `otdiscovery/data/` (IEEE OUI, ODVA CIP and ASHRAE BACnet vendor IDs, ATT&CK for ICS). |
 | `scripts/` | `install-engine.sh` (service on the Wazuh host), `build-plugin.sh` (plugin zip for a dashboard version), `update-engine.sh` (copy in a newer net-inspector). |
 
 net-inspector remains a separate, standalone product. This add-on carries its own copy of the

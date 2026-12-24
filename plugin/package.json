@@ -1,6 +1,6 @@
 {
   "name": "netaudit-dashboards",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Network device configuration audit for the Wazuh dashboard (netaudit add-on)",
   "license": "MIT",
   "private": true,

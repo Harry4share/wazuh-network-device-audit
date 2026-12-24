@@ -10,6 +10,8 @@ needs, without touching that copy:
   - the plugin names the signed-in dashboard user in  X-Netaudit-User ; it is recorded on accepted
     risks. The caller acts with the engine's analyst role (no user or branding administration)
   - the engine only listens on 127.0.0.1
+  - /api/ot/* serves OT asset discovery from packet captures (otdiscovery/); the plugin names
+    administrators in X-Netaudit-Role
 
 Usage (the systemd unit installed by scripts/install-engine.sh):
     python3 engine_api.py --api-token-file /var/lib/netaudit-engine/api.token \
@@ -26,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "engine"))
 
 import netaudit_web as nw  # noqa: E402
+from otdiscovery import api as ot_api  # noqa: E402
 
 MIN_TOKEN = 32
 LOCAL = ("127.0.0.1", "localhost", "::1")
@@ -46,11 +49,15 @@ def make_handler(token: str):
         def do_GET(self):
             if not self._bearer_ok():
                 return self._json(401, {"error": "API token required"})
+            if ot_api.handle(self, "GET"):
+                return None
             return super().do_GET()
 
         def do_POST(self):
             if not self._bearer_ok():
                 return self._json(401, {"error": "API token required"})
+            if ot_api.handle(self, "POST"):
+                return None
             return super().do_POST()
 
     return ApiHandler
@@ -60,7 +67,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--api-token-file", required=True)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--no-ot", action="store_true", help="disable OT asset discovery (/api/ot/)")
     a, rest = ap.parse_known_args(argv)
+    peek = argparse.ArgumentParser(add_help=False)
+    peek.add_argument("--config")
+    peek.add_argument("--feed-cache")
+    peek.add_argument("--offline", action="store_true")
+    peek.add_argument("--no-feeds", action="store_true")
+    peek.add_argument("--nvd-api-key")
+    p, _ = peek.parse_known_args(rest)
     if a.host not in LOCAL:
         print("[!] the engine API only listens on 127.0.0.1 (the plugin runs on the same host)", file=sys.stderr)
         return 1
@@ -73,6 +88,9 @@ def main(argv=None) -> int:
     if len(token) < MIN_TOKEN:
         print(f"[!] the API token must be at least {MIN_TOKEN} characters (openssl rand -hex 32)", file=sys.stderr)
         return 1
+    if not a.no_ot:
+        data_dir = os.path.dirname(os.path.abspath(p.config)) if p.config else os.path.join(os.path.expanduser("~"), ".netaudit")
+        ot_api.init(data_dir, p.feed_cache, p.offline, p.nvd_api_key or os.environ.get("NVD_API_KEY"), p.no_feeds)
     nw.Handler = make_handler(token)          # the engine builds its server with the module's Handler
     return nw.main(rest + ["--host", "127.0.0.1"])
 
