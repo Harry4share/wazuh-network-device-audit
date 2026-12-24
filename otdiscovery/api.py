@@ -1,9 +1,11 @@
 """
-api.py - the /api/ot/* endpoints of the engine API (engine_api.py routes them here).
+api.py - the /api/ot/* endpoints, served by net-inspector's workbench (netaudit_web.py) and by the
+Wazuh add-on's engine API (engine_api.py).
 
-The dashboard plugin is the only caller (bearer token, localhost). It passes the signed-in user in
-X-Netaudit-User and, after checking the user's Wazuh roles itself, X-Netaudit-Role: admin for
-administrators. Administrator endpoints are refused without it.
+In net-inspector the workbench's own sign-in decides who is an administrator (handler.ot_identity).
+In the add-on the dashboard plugin is the only caller (bearer token, localhost): it passes the
+signed-in user in X-Netaudit-User and, after checking the user's Wazuh roles, X-Netaudit-Role: admin.
+Administrator endpoints are refused for everyone else.
 
     GET  /api/ot/status                       version, queue, baseline and settings summary
     GET  /api/ot/jobs                         analyses, newest first
@@ -40,6 +42,8 @@ def init(data_dir: str, feed_dir=None, offline=False, nvd_api_key=None, no_feeds
 
 
 def _who(h):
+    if hasattr(h, "ot_identity"):          # net-inspector: its own sign-in and roles decide
+        return h.ot_identity()
     ident = h._ident()
     user = ident[0] if ident else "wazuh-dashboard"
     admin = (h.headers.get("X-Netaudit-Role") or "").strip().lower() == "admin"

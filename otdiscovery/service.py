@@ -88,7 +88,10 @@ def validate(s: dict) -> dict:
         acts = [x for x in (a.get("actions") or []) if x in ACTIONS]
         if not acts:
             raise SettingsError(f"authorized host {a.get('cidr')}: choose at least one allowed action")
-        auth.append({"cidr": _cidr(a.get("cidr", "")), "label": str(a.get("label", ""))[:80], "actions": acts})
+        cidr = _cidr(a.get("cidr", ""))
+        if any(x["cidr"] == cidr for x in auth):
+            raise SettingsError(f"authorized host {cidr} is listed twice")
+        auth.append({"cidr": cidr, "label": str(a.get("label", ""))[:80], "actions": acts})
     out["authorized"] = auth
     ports = {}
     for proto, lst in (s.get("custom_ports") or {}).items():
@@ -419,44 +422,7 @@ class Service:
             self._kick()
 
     def _result(self, j, an, inv, findings, vl, vnotes, settings, baseline) -> dict:
-        from collections import Counter
-        assets = inv["assets"]
-        by_asset_f = Counter(k for f in findings for k in f["assets"])
-        worst: Dict[str, str] = {}
-        for f in findings:
-            for k in f["assets"]:
-                cur = worst.get(k)
-                if cur is None or rules.SEV.index(f["severity"]) < rules.SEV.index(cur):
-                    worst[k] = f["severity"]
-        vcount = Counter(v["asset"] for v in vl)
-        kev = Counter(v["asset"] for v in vl if v.get("kev"))
-        for a in assets:
-            a["finding_count"] = by_asset_f.get(a["key"], 0)
-            a["risk"] = worst.get(a["key"], "none")
-            a["vulnerability_count"] = vcount.get(a["key"], 0)
-            a["kev_count"] = kev.get(a["key"], 0)
-        ot_protocols = Counter(e["protocol"] for e in inv["edges"] if e["ot"])
-        dur = (an.last_ts - an.first_ts) if an.first_ts and an.last_ts else 0
-        summary = {
-            "packets": an.stats["packets"], "bytes": an.stats["bytes"], "undecoded": an.stats["undecoded"],
-            "start": an.first_ts, "end": an.last_ts, "duration_s": dur, "files": [
-                {k: f[k] for k in ("name", "bytes", "format")} for f in j["files"]],
-            "assets": len(assets), "ot_assets": sum(1 for a in assets if a["kind"] == "ot"),
-            "by_role": dict(Counter(a["role"] for a in assets)), "by_kind": dict(Counter(a["kind"] for a in assets)),
-            "by_vendor": dict(Counter(a.get("vendor", "unknown") for a in assets if a["kind"] == "ot").most_common(15)),
-            "ot_protocols": dict(ot_protocols.most_common()),
-            "findings": dict(Counter(f["severity"] for f in findings)), "finding_total": len(findings),
-            "vulnerabilities": len(vl), "kev": sum(1 for v in vl if v.get("kev")),
-            "unzoned": sum(1 for a in assets if not a.get("zone") and a["kind"] in ("ot", "network")),
-            "zones_defined": len(settings.get("zones") or []), "baseline": bool(baseline.get("assets")),
-            "errors": dict(an.errors), "dropped": {k: v for k, v in an.stats.items() if k.endswith("dropped")},
-            "short_capture": dur < 3600,
-        }
-        return {"id": j["id"], "user": j["user"], "created": j["created"], "note": j.get("note", ""),
-                "engine": f"otdiscovery {__version__}", "summary": summary, "assets": assets,
-                "edges": inv["edges"][:20000], "activities": inv["activities"], "findings": findings,
-                "vulnerabilities": vl, "vulnerability_notes": vnotes, "l2": inv["l2"][:2000],
-                "zones": settings.get("zones") or [], "attack_source": model.ref_tables().get("_source", {})}
+        return build_result(j, an, inv, findings, vl, vnotes, settings, baseline)
 
     def result(self, jid: str) -> Optional[dict]:
         try:
@@ -472,3 +438,44 @@ class Service:
 
     def list(self) -> List[dict]:
         return sorted((self.public(j) for j in self.jobs.values()), key=lambda j: -j["created"])
+
+
+def build_result(j, an, inv, findings, vl, vnotes, settings, baseline) -> dict:
+    from collections import Counter
+    assets = inv["assets"]
+    by_asset_f = Counter(k for f in findings for k in f["assets"])
+    worst: Dict[str, str] = {}
+    for f in findings:
+        for k in f["assets"]:
+            cur = worst.get(k)
+            if cur is None or rules.SEV.index(f["severity"]) < rules.SEV.index(cur):
+                worst[k] = f["severity"]
+    vcount = Counter(v["asset"] for v in vl)
+    kev = Counter(v["asset"] for v in vl if v.get("kev"))
+    for a in assets:
+        a["finding_count"] = by_asset_f.get(a["key"], 0)
+        a["risk"] = worst.get(a["key"], "none")
+        a["vulnerability_count"] = vcount.get(a["key"], 0)
+        a["kev_count"] = kev.get(a["key"], 0)
+    ot_protocols = Counter(e["protocol"] for e in inv["edges"] if e["ot"])
+    dur = (an.last_ts - an.first_ts) if an.first_ts and an.last_ts else 0
+    summary = {
+        "packets": an.stats["packets"], "bytes": an.stats["bytes"], "undecoded": an.stats["undecoded"],
+        "start": an.first_ts, "end": an.last_ts, "duration_s": dur, "files": [
+            {k: f[k] for k in ("name", "bytes", "format")} for f in j["files"]],
+        "assets": len(assets), "ot_assets": sum(1 for a in assets if a["kind"] == "ot"),
+        "by_role": dict(Counter(a["role"] for a in assets)), "by_kind": dict(Counter(a["kind"] for a in assets)),
+        "by_vendor": dict(Counter(a.get("vendor", "unknown") for a in assets if a["kind"] == "ot").most_common(15)),
+        "ot_protocols": dict(ot_protocols.most_common()),
+        "findings": dict(Counter(f["severity"] for f in findings)), "finding_total": len(findings),
+        "vulnerabilities": len(vl), "kev": sum(1 for v in vl if v.get("kev")),
+        "unzoned": sum(1 for a in assets if not a.get("zone") and a["kind"] in ("ot", "network")),
+        "zones_defined": len(settings.get("zones") or []), "baseline": bool(baseline.get("assets")),
+        "errors": dict(an.errors), "dropped": {k: v for k, v in an.stats.items() if k.endswith("dropped")},
+        "short_capture": dur < 3600,
+    }
+    return {"id": j["id"], "user": j["user"], "created": j["created"], "note": j.get("note", ""),
+            "engine": f"otdiscovery {__version__}", "summary": summary, "assets": assets,
+            "edges": inv["edges"][:20000], "activities": inv["activities"], "findings": findings,
+            "vulnerabilities": vl, "vulnerability_notes": vnotes, "l2": inv["l2"][:2000],
+            "zones": settings.get("zones") or [], "attack_source": model.ref_tables().get("_source", {})}

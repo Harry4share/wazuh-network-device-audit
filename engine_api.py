@@ -46,6 +46,12 @@ def make_handler(token: str):
             who = re.sub(r"[^\w.@ -]", "", self.headers.get("X-Netaudit-User") or "")[:80] or "wazuh-dashboard"
             return (who, "analyst")
 
+        def ot_identity(self):
+            # the dashboard plugin checks Wazuh roles and marks administrators; the engine's own
+            # (net-inspector 0.9+) session-based rule must not apply here
+            ident = self._ident() or ("wazuh-dashboard", "analyst")
+            return ident[0], (self.headers.get("X-Netaudit-Role") or "").strip().lower() == "admin"
+
         def do_GET(self):
             if not self._bearer_ok():
                 return self._json(401, {"error": "API token required"})
@@ -92,7 +98,8 @@ def main(argv=None) -> int:
         data_dir = os.path.dirname(os.path.abspath(p.config)) if p.config else os.path.join(os.path.expanduser("~"), ".netaudit")
         ot_api.init(data_dir, p.feed_cache, p.offline, p.nvd_api_key or os.environ.get("NVD_API_KEY"), p.no_feeds)
     nw.Handler = make_handler(token)          # the engine builds its server with the module's Handler
-    return nw.main(rest + ["--host", "127.0.0.1"])
+    extra = ["--no-ot"] if getattr(nw, "otapi", None) is not None else []   # OT is served by this wrapper
+    return nw.main(rest + ["--host", "127.0.0.1"] + extra)
 
 
 if __name__ == "__main__":

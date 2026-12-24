@@ -15,7 +15,10 @@ import urllib.parse
 from typing import Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(HERE, "engine"))
+# net-inspector keeps its modules next to this package; the Wazuh add-on keeps them in engine/
+for _p in (os.path.join(HERE, "engine"), HERE):
+    if os.path.isfile(os.path.join(_p, "vulnfeed.py")) and _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import vulnfeed  # noqa: E402
 
