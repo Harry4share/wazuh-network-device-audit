@@ -4,7 +4,10 @@ A Wazuh dashboard add-on that audits network device configurations. It covers fi
 routers and access points from 25 platforms. Results include:
 
 - misconfigurations, each with evidence and a suggested fix
-- firmware CVEs, from NVD, CISA KEV and FIRST EPSS
+- firmware CVEs, from NVD, CISA KEV and FIRST EPSS, plus vendor advisories for CVEs NVD hasn't analysed
+  yet (HPE Instant On switches: matched per model from the config's SKU line, and against HPE bulletins
+  and HPE's CVE records for the switch series). Each CVE says where it was matched from, and a release older
+  than anything the vendor assessed is shown as *not assessed* instead of being dropped
 - the NIST SP 800-53, PCI DSS, ISO 27001 and CIS controls each finding affects
 - what could and couldn't be assessed for each device
 - accepted risks, before/after comparison of two exports, and PDF, HTML and Excel reports

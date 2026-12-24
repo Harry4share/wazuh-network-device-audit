@@ -601,7 +601,9 @@ function Vulns({ r }: any) {
           { field: 'kev', name: 'CISA KEV', render: (k: boolean) => (k ? <EuiBadge color="danger">Exploited</EuiBadge> : '') },
           { field: 'epss', name: 'EPSS', sortable: true, width: '70px' },
           { field: 'fixed_in', name: 'Fixed in' },
-          { field: 'remediation', name: 'What to do', width: '40%', render: (t: string) => <EuiText size="xs">{t}</EuiText> },
+          { field: 'source', name: 'Matched from', render: (src: string, x: any) => (
+              <EuiText size="xs">{src || 'NVD'}{x.match === 'unassessed' ? <> <EuiBadge color="warning">not assessed</EuiBadge></> : null}</EuiText>) },
+          { field: 'remediation', name: 'What to do', width: '36%', render: (t: string) => <EuiText size="xs">{t}</EuiText> },
         ] as any} />
     </>
   );

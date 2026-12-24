@@ -727,14 +727,18 @@ function vulnsPane(r) {
   if (r.feed_note) out.push(h("p", { class: "note", text: r.feed_note }));
   const all = r.vulns || [];
   if (!all.length) {
-    if (!r.feed_note) out.push(h("p", { class: "nothing", text: `No CVEs in NVD match ${r.cpe || "this product"} at version ${r.version}. Feeds can lag vendor advisories, so also check the vendor's security advisories.` }));
+    if (!r.feed_note) out.push(h("p", { class: "nothing", text: r.vendor === "aruba_instant_on"
+      ? `No CVEs in NVD (${r.cpe || "no model"}) or HPE Instant On advisories match version ${r.version}.`
+      : `No CVEs in NVD match ${r.cpe || "this product"} at version ${r.version}. Feeds can lag vendor advisories, so also check the vendor's security advisories.` }));
     return out;
   }
   const kev = all.filter((x) => x.kev), inUse = all.filter((x) => x.relevance === "in_use");
   const fixed = all.filter((x) => x.fixed_in).map((x) => x.fixed_in);
   const byModel = all.every((x) => x.match === "model");
   out.push(h("div", { class: "vsummary" },
-    h("b", { text: byModel ? `${plural(all.length, "known CVE")} listed for ${r.model || "this model"}` : `${plural(all.length, "known CVE")} affect ${r.version}` }),
+    h("b", { text: byModel ? `${plural(all.length, "known CVE")} listed for ${r.model || "this model"}`
+      : all.every((x) => x.match === "unassessed") ? `${plural(all.length, "known CVE")} not assessed by the vendor for ${r.version} (treat as affected)`
+      : `${plural(all.length, "known CVE")} affect ${r.version}` }),
     kev.length ? h("span", { class: "kev", text: `${kev.length} actively exploited` }) : null,
     inUse.length ? h("span", { text: `${inUse.length} tied to features enabled in this config` }) : null,
     fixed.length ? h("span", { text: byModel ? `Manufacturer's fixed firmware: ${maxVersion(fixed)} (ask the ISP)` : `Upgrade target: ${maxVersion(fixed)} or later` }) : null));
@@ -749,6 +753,7 @@ function vulnsPane(r) {
       const more = h("tr", { class: "more", hidden: true }, h("td", { colspan: "8" }, h("div", { class: "vmore" },
         h("p", {}, h("strong", { text: "Remediation: " }), x.remediation),
         h("p", { text: x.summary }),
+        x.source ? h("p", {}, h("strong", { text: "Matched from: " }), x.source + (x.affected_range ? ` (affected: ${x.affected_range})` : "")) : null,
         h("p", {}, "Sources: ", ...[x.nvd, ...(x.advisories || [])].flatMap((u, i) =>
           [i ? ", " : "", h("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: i ? `advisory ${i}` : "NVD" })])))));
       const btn = h("button", { class: "linkish", type: "button", text: "Details", "aria-expanded": "false",
@@ -910,6 +915,7 @@ function wire() {
     state.platforms = st.platforms;
     state.me = st.user || "";
     renderFeeds(st.feeds);
+    if (st.ot) { $("otLink").hidden = false; $("otLink").prepend(icon("grid")); }
     if (st.auth && st.user) {
       $("userBox").hidden = false; $("userName").textContent = st.user;
       $("avatar").textContent = st.user.slice(0, 2).toUpperCase();

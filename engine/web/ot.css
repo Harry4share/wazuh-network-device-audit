@@ -1,0 +1,62 @@
+/* OT asset discovery page; builds on app.css variables and components */
+.ot-main{max-width:1400px;margin:0 auto;padding:0 20px 40px}
+.ot-tabs{padding:0;margin:8px 0 16px}
+.ot-engine{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.ot-card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.ot-h2{font-size:17px;font-weight:600;margin:0 0 10px}
+.ot-h3{font-size:15px;font-weight:600;margin:16px 0 8px}
+.ot-upload{display:grid;grid-template-columns:1fr 300px;gap:16px;margin-top:10px}
+.ot-drop{min-height:120px}
+.ot-upload-side{display:flex;flex-direction:column;gap:8px}
+.ot-label{font-size:13px;font-weight:500;color:var(--ink-2)}
+.ot-input,.ot-select,.ot-textarea{width:100%;padding:8px 10px;border:1px solid var(--rule-2);border-radius:7px;background:var(--panel);
+  color:var(--ink);font:inherit;font-size:14px}
+.ot-input:focus,.ot-select:focus{border-color:var(--accent);outline:none}
+.ot-progress{margin-top:12px}
+.ot-progress-label{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-bottom:4px}
+.ot-bar{height:6px;border-radius:4px;background:var(--sunken);overflow:hidden}
+.ot-bar span{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.ot-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.ot-table th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:8px 10px;background:var(--panel-2);
+  border-bottom:1px solid var(--rule);white-space:nowrap}
+.ot-table td{padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.ot-table tr:last-child td{border-bottom:0}
+.ot-table tr.click{cursor:pointer}
+.ot-table tr.click:hover td{background:var(--panel-2)}
+.ot-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ot-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ot-actions .ot-input{width:220px}
+.ot-note{padding:9px 12px;border-radius:8px;background:var(--panel-2);border:1px solid var(--rule);font-size:13.5px;margin:8px 0}
+.ot-note.warn{border-color:var(--medium);color:var(--ink)}
+.ot-note.bad{border-color:var(--critical)}
+.ot-filters{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+.ot-filters .ot-input{flex:1;min-width:200px}
+.ot-filters .ot-select{width:auto}
+.ot-finding{border:1px solid var(--rule);border-radius:8px;margin-bottom:8px;background:var(--panel)}
+.ot-finding>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ot-finding>summary::-webkit-details-marker{display:none}
+.ot-finding[open]>summary{border-bottom:1px solid var(--rule)}
+.ot-finding .ot-fbody{padding:10px 14px}
+.ot-finding .ot-meta{font-size:12.5px;color:var(--muted)}
+.ot-pre{background:var(--sunken);border-radius:6px;padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;
+  white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;margin:8px 0}
+.ot-todo{font-size:13.5px}
+.ot-link{color:var(--accent);cursor:pointer;background:none;border:0;padding:0;font:inherit;text-decoration:underline}
+.ot-map{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+.ot-map text{font-family:"IBM Plex Sans",sans-serif;font-size:11px}
+.ot-map g.node{cursor:pointer}
+.ot-drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,96vw);background:var(--panel);border-left:1px solid var(--rule);
+  box-shadow:var(--shadow);z-index:40;overflow-y:auto;padding:20px 22px}
+.ot-drawer .ot-close{position:absolute;right:14px;top:12px}
+.ot-kv{display:grid;grid-template-columns:170px 1fr;gap:6px 14px;font-size:13.5px;margin:8px 0}
+.ot-kv dt{color:var(--muted)}
+.ot-kv dd{margin:0;word-break:break-word}
+.ot-row{display:grid;gap:8px;align-items:end;margin-bottom:8px}
+.ot-row.zone{grid-template-columns:1.1fr .9fr 1.2fr 2fr .8fr .8fr auto}
+.ot-row.auth{grid-template-columns:200px 200px 1fr auto;align-items:start}
+.ot-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.ot-acts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.ot-acts label{display:flex;gap:5px;align-items:center}
+.ot-save{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:10px;padding:8px 0;background:var(--bg,transparent)}
+.ot-tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--panel-2);border:1px solid var(--rule);color:var(--ink-2)}
+@media (max-width:900px){.ot-upload{grid-template-columns:1fr}.ot-row.zone,.ot-row.auth{grid-template-columns:1fr}}

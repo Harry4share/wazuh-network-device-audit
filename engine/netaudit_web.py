@@ -9,6 +9,7 @@ CVEs affecting that firmware (NVD + CISA KEV + EPSS), and a remediation script.
     python3 netaudit_web.py --host 0.0.0.0 --port 9443   # first network start: HTTPS + one-time setup code
     python3 netaudit_web.py                      # later starts use the settings saved in netaudit.json
     python3 netaudit_web.py --warm-feeds fortios,cisco_ios:15,opnsense,openvswitch
+    python3 netaudit_web.py --warm-feeds "aruba_instant_on:1930 8G Class4 PoE 2SFP 124W"
 
 Users and branding are managed in the browser at /admin. Without a network address it listens on
 127.0.0.1:8080 with no login (single-user, local only) until the first account is added.
@@ -48,7 +49,13 @@ import fleet  # noqa: E402
 import catalog  # noqa: E402
 import risks  # noqa: E402
 import vulnfeed  # noqa: E402
+import vendoradv  # noqa: E402
 import webconfig  # noqa: E402
+
+try:  # OT asset discovery from packet captures (otdiscovery/)
+    from otdiscovery import api as otapi  # noqa: E402
+except ImportError:  # pragma: no cover - package missing from a partial copy
+    otapi = None
 
 WEB_DIR = os.path.join(HERE, "web")
 MAX_BODY = 25 * 1024 * 1024
@@ -62,7 +69,10 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/setup.js": ("setup.js", "text/javascript; charset=utf-8"),
           "/admin": ("admin.html", "text/html; charset=utf-8"),
           "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
-          "/strength.js": ("strength.js", "text/javascript; charset=utf-8")}
+          "/strength.js": ("strength.js", "text/javascript; charset=utf-8"),
+          "/ot": ("ot.html", "text/html; charset=utf-8"),
+          "/ot.js": ("ot.js", "text/javascript; charset=utf-8"),
+          "/ot.css": ("ot.css", "text/css; charset=utf-8")}
 FONTS = {f"/fonts/{n}": n for n in ("ibm-plex-sans-latin-400-normal.woff2", "ibm-plex-sans-latin-500-normal.woff2",
                                     "ibm-plex-sans-latin-600-normal.woff2", "ibm-plex-mono-latin-400-normal.woff2",
                                     "ibm-plex-mono-latin-500-normal.woff2")}
@@ -188,9 +198,13 @@ def inspect(name: str, content: str, platform: str = "") -> dict:
         hint = "pfSense backups don't record the release. Enter it from Status > Dashboard (e.g. 2.7.2 or 24.11)."
     elif not rep.version:
         hint = "Version not found in the file. Enter the running firmware version."
+    di = rep.devinfo or {}
+    model = " ".join(x for x in (di.get("manufacturer"), di.get("model")) if x) + \
+        (f" ({di['sku']})" if di.get("sku") else "") if di.get("model") else rep.model
     return {"name": name, "supported": True, "platform": vendor, "hostname": rep.hostname,
-            "role": rep.role, "model": rep.model, "version": rep.version,
-            "cpe": f"{prod[0]}:{prod[1]}" if prod else "", "version_hint": hint,
+            "role": rep.role, "model": model, "version": rep.version,
+            "cpe": f"{prod[0]}:{prod[1]}" if prod else (moreinfo.cpe_candidates(vendor, di) or [""])[0],
+            "version_hint": hint,
             "needs": moreinfo.needs(vendor, rep, dict(rep.devinfo), hint), "devinfo": rep.devinfo}
 
 
@@ -209,7 +223,8 @@ def analyze(dev: dict, check_vulns: bool, fleet_findings=None) -> dict:
         dev["version"] = extra["version"]
     if extra.get("model"):
         model = extra["model"].upper() if rep.vendor == "cisco_sb" else extra["model"]
-        rep.model = " ".join(x for x in (extra.get("manufacturer"), model) if x)
+        rep.model = " ".join(x for x in (extra.get("manufacturer"), model) if x) + \
+            (f" ({extra['sku']})" if extra.get("sku") and extra["sku"] not in model else "")
     if dev.get("version"):
         rep.version = dev["version"].strip()
         rep.findings = [f for f in rep.findings if f.check_id != "X-SYS-003"]
@@ -234,7 +249,8 @@ def analyze(dev: dict, check_vulns: bool, fleet_findings=None) -> dict:
             merged, cpes, notes = {}, [], []
             for cand in cands:
                 vulns, cpe, note = vulnfeed.correlate(STORE, rep.vendor, rep.version, rep.features, cand,
-                                                      any_version=bool(cand) and moreinfo.any_version(rep.vendor))
+                                                      any_version=bool(cand) and moreinfo.any_version(rep.vendor),
+                                                      devinfo=extra)
                 for v in vulns:
                     merged.setdefault(v["id"], v)
                 if cpe:
@@ -420,6 +436,11 @@ class Handler(BaseHTTPRequestHandler):
         ident = self._ident()
         return bool(ident and ident[1] == "admin")
 
+    def ot_identity(self):
+        """(user, is_admin) for the OT discovery endpoints: the workbench's own sign-in decides."""
+        ident = self._ident() or ("", "")
+        return ident[0] or "", ident[1] == "admin"
+
     def _cookie(self, value: str, max_age: int) -> str:
         return (f"{webconfig.Sessions.COOKIE}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}"
                 + ("; Secure" if TLS_ON else ""))
@@ -463,6 +484,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(303, b"", "text/plain", {"Location": "/login"})
         if path.startswith("/api/admin/") and not self._is_admin():
             return self._json(403, {"error": "Administrators only"})
+        if path.startswith("/api/ot/"):
+            if otapi is None or otapi.SVC is None:
+                return self._json(503, {"error": "OT asset discovery is not available in this installation"})
+            otapi.handle(self, "GET")
+            return None
         if path == "/login" and self._user() and AUTH_ON:
             return self._send(303, b"", "text/plain", {"Location": "/"})
         if path == "/api/admin/users":
@@ -503,12 +529,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"version": netaudit.__version__, "platforms": PLATFORMS,
                                     "feeds": STORE.status() if STORE else None,
                                     "brand": BRAND.public(), "user": self._user(), "auth": AUTH_ON,
-                                    "role": (self._ident() or (None, None))[1]})
+                                    "role": (self._ident() or (None, None))[1],
+                                    "ot": bool(otapi is not None and otapi.SVC is not None)})
         return self._json(404, {"error": "not found"})
 
     def do_POST(self):
         if not self._host_ok():
             return self._json(403, {"error": "Host not allowed"})
+        if urlsplit(self.path).path.startswith("/api/ot/"):
+            return self._ot_post()
         if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
             return self._json(415, {"error": "JSON body required"})
         try:
@@ -617,6 +646,26 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
         return self._json(404, {"error": "not found"})
+
+    def _ot_post(self):
+        """OT discovery: capture uploads stream to disk (no JSON body limit); everything else is JSON."""
+        path = urlsplit(self.path).path
+        if SETUP_CODE:
+            return self._json(403, {"error": "First-run setup required", "setup": True})
+        if not self._user():
+            return self._json(401, {"error": "Sign in required"})
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+        want = "application/octet-stream" if path.endswith("/files") else "application/json"
+        if ctype != want:          # a cross-site form cannot send either type without a CORS preflight
+            return self._json(415, {"error": f"{want} body required"})
+        if otapi is None or otapi.SVC is None:
+            return self._json(503, {"error": "OT asset discovery is not available in this installation"})
+        try:
+            otapi.handle(self, "POST")
+        except Exception as exc:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+        return None
 
     def _audit(self, msg: str):
         sys.stderr.write(f"[admin] {self._user() or '-'} from {self.client_address[0]}: {msg}\n")
@@ -807,6 +856,16 @@ def warm(spec: str):
     for item in [s for s in spec.split(",") if s]:
         plat, _, ver = item.partition(":")
         prod = vulnfeed.product_for(plat, ver or "15")
+        if plat in vendoradv.FAMILIES:          # e.g. aruba_instant_on:1930 8G Class4 PoE 2SFP 124W
+            fam = vendoradv.FAMILIES[plat]
+            print(f"[*] NVD keyword '{fam['keyword']}' and vendor CVE records ...", flush=True)
+            kw = STORE.nvd_keyword(fam["keyword"], refresh=True)
+            recs = vendoradv.refresh_cve_records(STORE, plat, kw)
+            print(f"    {len(kw)} CVEs mention it; {len(recs)} not yet analysed by NVD, read from CVE records")
+            cand = moreinfo.cpe_candidates(plat, {"model": ver}) if ver else []
+            prod = tuple(cand[0].split(":", 1)) if cand else None
+            if not prod:
+                continue
         if not prod:
             print(f"[!] unknown platform {plat}")
             continue
@@ -832,6 +891,7 @@ def main(argv=None) -> int:
     ap.add_argument("--feed-cache", help="feed cache directory (default ~/.netaudit/feeds)")
     ap.add_argument("--offline", action="store_true", help="use cached feeds only, no internet")
     ap.add_argument("--no-feeds", action="store_true", help="configuration audit only")
+    ap.add_argument("--no-ot", action="store_true", help="turn off OT asset discovery from packet captures")
     ap.add_argument("--nvd-api-key", help="NVD API key (or env NVD_API_KEY) for faster downloads")
     ap.add_argument("--warm-feeds", metavar="LIST",
                     help="download feeds and exit, e.g. fortios,cisco_ios:15,cisco_ios:17,opnsense,openvswitch")
@@ -878,6 +938,9 @@ def main(argv=None) -> int:
 
     CFG, CFG_PATH, BASE = cfg, a.config or webconfig.DEFAULT_PATH, base
     RISKS = risks.Store(os.path.join(os.path.dirname(os.path.abspath(CFG_PATH)), "netaudit-accepted.json"))
+    if otapi is not None and not a.no_ot:
+        otapi.init(os.path.dirname(os.path.abspath(CFG_PATH)), a.feed_cache, a.offline,
+                   a.nvd_api_key or os.environ.get("NVD_API_KEY"), a.no_feeds)
     srv_cfg = cfg["server"]
     host = a.host or srv_cfg["host"]
     port = a.port or srv_cfg["port"]

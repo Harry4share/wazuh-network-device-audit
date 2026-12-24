@@ -99,7 +99,7 @@ export function defineRoutes(router: IRouter, conf: NetauditConfig, tokenFor: ()
         ops.push({ index: { _index: `${conf.indexPrefix}-findings` } }, {
           '@timestamp': now, audit_id: auditId, user, device,
           vulnerability: { id: v.id, score: v.score, priority: v.priority, kev: !!v.kev, epss: v.epss,
-            fixed_in: v.fixed_in, match: v.match },
+            fixed_in: v.fixed_in, match: v.match, source: v.source || 'NVD' },
         });
       }
     }

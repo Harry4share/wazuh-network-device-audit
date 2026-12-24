@@ -91,6 +91,16 @@ class EngineApi(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(item["created_by"], "hariharscript")      # markup stripped
 
+    def test_instant_on_model_and_release(self):
+        cfg = ("config-file-header\nTW00TEST01\nvInstantOn_1930_2.8.0.0 (17) / RHPE2.8_932_244_010\n"
+               'SKU Description "Aruba Instant On 1930 8G Class4 PoE 2SFP 124W Switch JL681A"\n@\nhostname IO-TEST\n')
+        st, res = self.call("/api/analyze", {"check_vulns": False, "devices": [{"name": "io.cfg", "content": cfg}]})
+        self.assertEqual(st, 200)
+        r = res["results"][0]
+        self.assertEqual((r["vendor"], r["version"]), ("aruba_instant_on", "2.8.0.17"))
+        self.assertIn("1930 8G Class4 PoE 2SFP 124W (JL681A)", r["model"])
+        self.assertEqual(r["extra"]["sku"], "JL681A")
+
     def test_refuses_non_local_bind(self):
         out = subprocess.run([sys.executable, os.path.join(ROOT, "engine_api.py"), "--api-token-file", "/dev/null",
                               "--host", "0.0.0.0"], capture_output=True, text=True, timeout=30)

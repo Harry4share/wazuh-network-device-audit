@@ -2079,19 +2079,73 @@ def csb_checks(c: LineCfg, r):
 CSB_HEAD = re.compile(r"\A\s*config-file-header\s*\n.*?\n\s*v\d+\.\d+\.\d+", re.S)
 
 
+IO_SKU = re.compile(r'^\s*!?\s*(?:SKU|System) Description\s+"(Aruba Instant On|HPE (?:Aruba )?(?:Networking )?Instant On|'
+                    r'Instant On)\s+(1[89]\d0\b.*?)(?:\s+Switch)?(?:\s+(J[A-Z]\d{3}[A-Z]))?(?:,[^"]*)?"', re.M)
+IO_LEGACY = re.compile(r'^!System Software Version\s+"InstantOn_(\d{4})_(\d+(?:\.\d+)+)"', re.M)
+
+
+def io_version(c) -> str:
+    """Release as HPE writes it: header 'vInstantOn_1930_2.8.0.0 (17)' is release 2.8.0.17 (2.x numbering);
+    3.x releases are named with three parts (3.3.2), so the build number is not appended there."""
+    m = re.search(r"vInstantOn_\d+_(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:\s*\((\d+)\))?", c.text[:2000])
+    if not m:
+        m2 = IO_LEGACY.search(c.text[:3000])
+        return m2.group(2) if m2 else ""
+    a, b, d, e, build = m.groups()
+    if int(a) >= 3:
+        return f"{a}.{b}.{d}" + (f".{e}" if e and e != "0" else "")
+    if (e in (None, "0")) and build:
+        return f"{a}.{b}.{d}.{build}"
+    return ".".join(x for x in (a, b, d, e) if x is not None)
+
+
+def io_devinfo(c) -> Dict[str, str]:
+    """Model, part number and series from the SKU Description line (2.x+) or System Description (1.x)."""
+    out = {}
+    m = IO_SKU.search(c.text[:4000])
+    if m:
+        out = {"manufacturer": m.group(1), "model": m.group(2).strip(), "sku": m.group(3) or ""}
+    s = re.search(r"vInstantOn_(\d{4})_|InstantOn_(\d{4})_", c.text[:3000])
+    if s:
+        out["series"] = s.group(1) or s.group(2)
+    elif out.get("model"):
+        out["series"] = out["model"].split()[0]
+    return {k: v for k, v in out.items() if v}
+
+
+def io_all_checks(c: LineCfg, r):
+    """IO-*  2.x/3.x exports get the full check set; 1.x exports a coverage note."""
+    if IO_HEAD.search(c.text[:2000]):
+        io_checks(c, r)
+    else:
+        io_legacy_checks(c, r)
+
+
+def io_legacy_checks(c: LineCfg, r):
+    """Instant On 1.x exports use a different command syntax: only identify the device and firmware."""
+    if IO_LEGACY.search(c.text[:3000]) and not IO_HEAD.search(c.text[:2000]):
+        _add(r, "IO-SYS-010", "Instant On 1.x configuration export: configuration checks not run", "info", "Coverage",
+             f"Firmware {r.version or 'unknown'} (1.x export format)",
+             "This export comes from 1.x firmware, which uses a different command syntax from the 2.x/3.x files the "
+             "IO-* checks read. The firmware vulnerability check still runs. Upgrade the switch (1.x is several "
+             "major releases old) and export the configuration again for the full check set.")
+
+
 register(Platform(
     id="aruba_instant_on", label="Aruba Instant On 1930/1960", kinds="switch",
-    detect=lambda t: bool(IO_HEAD.search(t[:2000])),
+    detect=lambda t: bool(IO_HEAD.search(t[:2000]) or IO_LEGACY.search(t[:3000])),
     parse=lambda t: LineCfg(t),
-    hostname=lambda c: c.first(r"hostname (\S+)") or "instant-on",
-    version=lambda c: c.first(r"vInstantOn_\d+_(\d+(?:\.\d+)+)"),
+    hostname=lambda c: (c.first(r'hostname "?([^"\s]+)"?') or "instant-on"),
+    version=io_version,
     role=lambda c: "switch",
     features=lambda c: {"web_ui": True, "snmp": c.has(r"snmp-server community"), "ssh": True},
-    cpe=lambda v: None,
-    version_hint="Release is read from the header (e.g. 2.8.0.0). Check HPE Aruba Networking security advisories "
-                 "for Instant On; NVD has no product entry to match automatically.",
+    cpe=lambda v: None,                         # per model: see moreinfo.cpe_candidates (from the SKU line)
+    version_hint="Release is read from the header ('vInstantOn_1930_2.8.0.0 (17)' is release 2.8.0.17). "
+                 "Vulnerabilities are matched in NVD for the exact model on the SKU Description line, and against "
+                 "HPE Instant On security advisories for the switch series.",
     comment="!", ext="txt",
-    custom=[io_checks],
+    devinfo=io_devinfo,
+    custom=[io_all_checks],
 ))
 
 

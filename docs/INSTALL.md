@@ -49,6 +49,11 @@ The engine downloads NVD, CISA KEV and EPSS data to `/var/lib/netaudit-engine/fe
 internet access, copy a feed cache there and add `--offline` to `ExecStart` in
 `/etc/systemd/system/netaudit-engine.service`.
 
+The engine reaches `services.nvd.nist.gov`, `www.cisa.gov`, `api.first.org` and, for Instant On switches,
+`cveawg.mitre.org` (HPE's CVE records for CVEs NVD hasn't analysed). An administrator can add a vendor bulletin
+before an engine update ships it: put a `vendor_advisories.json` in the feed folder (format in the
+net-inspector README, "How the vulnerability match works").
+
 ## 2. Install the plugin
 
 ```bash

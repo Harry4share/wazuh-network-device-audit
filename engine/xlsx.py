@@ -137,7 +137,7 @@ def audit_workbook(reports) -> bytes:
         for v in r.vulns or []:
             vul.append([r.hostname, r.version, v.get("id", ""), v.get("score") or "", v.get("priority", ""),
                         "yes" if v.get("kev") else "", v.get("epss") or "", v.get("fixed_in") or "",
-                        v.get("summary", "")[:2000], v.get("remediation", "")[:2000]])
+                        v.get("summary", "")[:2000], v.get("remediation", "")[:2000], v.get("source", "NVD")])
         for c in getattr(r, "coverage", None) or []:
             cov.append([r.hostname, c.get("label", ""), c.get("status", ""), c.get("detail", "")])
     sheets = [
@@ -146,7 +146,7 @@ def audit_workbook(reports) -> bytes:
          [18, 14, 10, 13, 16, 50, 50, 50, 6, 30, 22, 40]),
         ("Checks performed", ["Device", "Check", "What it looks for", "Result"], chk, [18, 13, 70, 10]),
         ("Vulnerabilities", ["Device", "Firmware", "CVE", "CVSS", "Priority", "CISA KEV", "EPSS", "Fixed in",
-                             "Summary", "Remediation"], vul, [18, 14, 16, 6, 11, 9, 8, 14, 60, 50]),
+                             "Summary", "Remediation", "Source"], vul, [18, 14, 16, 6, 11, 9, 8, 14, 60, 50, 28]),
         ("Coverage", ["Device", "Area", "Result", "Detail"], cov, [18, 30, 14, 70]),
     ]
     if acc:

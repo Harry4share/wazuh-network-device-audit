@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OT asset discovery</title>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/ot.css">
+<script src="/brand.js" defer></script>
+<script src="/ot.js" defer></script>
+</head>
+<body data-page="ot">
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" class="logo" alt="" hidden>
+    <div class="brand-text">
+      <h1 id="brandName">netaudit</h1>
+      <span class="tagline">OT asset discovery</span>
+    </div>
+  </div>
+  <a class="btn ghost small" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Configuration audit</a>
+  <span id="engineInfo" class="ot-engine"></span>
+  <div id="userBox" class="user" hidden>
+    <span id="avatar" class="avatar" aria-hidden="true"></span>
+    <span class="user-meta"><span id="userName" class="user-name"></span><span id="userRole" class="role-tag"></span></span>
+    <button id="signOut" class="btn small" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="ot-main">
+  <nav class="tabs ot-tabs" role="tablist">
+    <button id="tabDiscover" class="tab" role="tab" aria-selected="true" type="button">Discover</button>
+    <button id="tabAdmin" class="tab" role="tab" aria-selected="false" type="button" hidden>Administration</button>
+  </nav>
+
+  <section id="discover" class="ot-pane">
+    <div class="ot-card">
+      <p class="muted">Upload packet captures (pcap or pcapng, gzip-compressed is fine) taken from a SPAN port or TAP in the
+        control network. The analysis is passive: nothing is ever sent to the devices. Longer captures find more, so aim
+        for 24 hours or more.</p>
+      <div class="ot-upload">
+        <label id="drop" class="drop ot-drop">
+          <input id="fileInput" type="file" multiple accept=".pcap,.pcapng,.cap,.gz" aria-label="Capture files">
+          <strong id="dropTitle">Select or drop capture files</strong>
+          <span id="dropInfo">pcap, pcapng, .gz</span>
+        </label>
+        <div class="ot-upload-side">
+          <label class="ot-label" for="note">Note (site, capture point)</label>
+          <input id="note" class="ot-input" type="text" maxlength="200" placeholder="e.g. Line 2 cell switch SPAN">
+          <button id="analyse" class="btn primary" type="button" disabled>Analyse</button>
+          <p id="sizeErr" class="err" hidden></p>
+        </div>
+      </div>
+      <div id="progressBox" class="ot-progress" hidden>
+        <div class="ot-progress-label"><span id="progressText"></span><span id="progressPct"></span></div>
+        <div class="ot-bar"><span id="progressBar"></span></div>
+        <button id="cancelJob" class="btn ghost small" type="button" hidden>Cancel</button>
+      </div>
+      <p id="jobError" class="err" hidden></p>
+    </div>
+    <div id="result"></div>
+    <div id="jobsCard" class="ot-card">
+      <h2 class="ot-h2">Analyses</h2>
+      <div class="table-wrap"><table class="ot-table"><thead><tr><th>Started</th><th>By</th><th>Note</th><th>Captures</th>
+        <th>Status</th><th>Devices</th><th>Findings</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="jobRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="admin" class="ot-pane" hidden></section>
+</main>
+<aside id="drawer" class="ot-drawer" hidden aria-label="Device details"></aside>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

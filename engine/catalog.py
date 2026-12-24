@@ -134,7 +134,10 @@ def _catalog(pid: str) -> tuple:
         for ru in p.rules:
             entries.append({"id": ru.id, "title": _tidy(ru.title), "severity": ru.sev, "category": ru.cat})
         fns = list(p.custom)
-        for fn in list(fns):
+        i = 0
+        while i < len(fns):                     # nested helpers too: io_all_checks -> io_checks -> smb_checks
+            fn = fns[i]
+            i += 1
             try:
                 src = inspect.getsource(fn)
             except (OSError, TypeError):

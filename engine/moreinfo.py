@@ -125,6 +125,27 @@ SPEC["realtek_router"] = {
         "model": [r"(?:Model(?: Name| Number| No\.?)?|Product(?: Name| Class)?|Device Model)\s*[:=\t]\s*([^\r\n\t]{2,40})"],
     },
 }
+SPEC["aruba_instant_on"] = {
+    "commands": [],
+    "fields": {
+        "model": {
+            "label": "Switch model",
+            "why": "NVD lists Instant On vulnerabilities per switch model. The configuration normally names it on "
+                   "its 'SKU Description' line, which this file doesn't have. HPE advisories for the switch series "
+                   "are still checked without it.",
+            "how": "Copy the model name from the Instant On app or web UI (Device > Overview), or from the label on "
+                   "the switch, as HPE writes it, e.g. 1930 24G 4SFP/SFP+ or 1960 24G 2XGT 2SFP+.",
+            "placeholder": "1930 24G 4SFP/SFP+",
+            "needed_for": "Firmware vulnerability check",
+        },
+    },
+    "paste_hint": "Paste the device details text from the Instant On web UI, or type the model.",
+    "parse": {
+        "model": [r"Instant On\s+(1[89]\d0\s+[^\r\n\"]*?)(?:\s+Switch\b|\s+J[A-Z]\d{3}[A-Z]\b|[\"\r\n]|$)",
+                  r"\b(1[89]\d0\s+\d+G\b[^\r\n\"]*?)(?:\s+Switch\b|\s+J[A-Z]\d{3}[A-Z]\b|[\"\r\n]|$)"],
+        "version": [r"(?:Software|Firmware)(?: version)?\s*[:=]?\s*(\d+\.\d+\.\d+(?:\.\d+)?)"],
+    },
+}
 VENDOR_ALIASES = {"tplink": "tp-link", "tp link": "tp-link", "dlink": "d-link", "d link": "d-link",
                   "zte corporation": "zte", "huawei technologies": "huawei", "nokia solutions": "nokia",
                   "tenda technology": "tenda", "netlink ict": "netlink", "digisol systems": "digisol"}
@@ -142,6 +163,23 @@ def _clean_model(m: str) -> str:
     return SB_SUFFIX.sub("", (m or "").strip().lower().replace(" ", ""))
 
 
+def sb_family(version: str) -> str:
+    """Cisco small-business switch family from the firmware train (the config never names the model)."""
+    m = re.match(r"(\d+)\.(\d+)", version or "")
+    if not m:
+        return ""
+    major, minor = int(m.group(1)), int(m.group(2))
+    if major == 1:
+        return "Sx200/Sx300/Sx500 series (e.g. SG300-28P, SF300-24)"
+    if major == 2:
+        return "Sx250/Sx350/SG350X/Sx550X series (e.g. SG350-28P, SG350X-24, SG550X-48)"
+    if major == 3:
+        return "Cisco Business CBS250/CBS350 series (e.g. CBS350-24P-4G)"
+    if major == 4:
+        return "Catalyst 1200/1300 series (e.g. C1300-24P-4G)"
+    return ""
+
+
 def needs(platform: str, report, extra: Dict[str, str], version_hint: str = "") -> List[dict]:
     """Details still missing for this device (empty list when nothing more is needed)."""
     spec = SPEC.get(platform, {})
@@ -156,8 +194,12 @@ def needs(platform: str, report, extra: Dict[str, str], version_hint: str = "") 
             value = version
         elif value:
             continue
-        out.append({"key": key, **f, "commands": spec.get("commands", []), "value": value,
-                    "paste_hint": spec.get("paste_hint", "")})
+        item = {"key": key, **f, "commands": spec.get("commands", []), "value": value,
+                "paste_hint": spec.get("paste_hint", "")}
+        if platform == "cisco_sb" and key == "model" and sb_family(version):
+            item["how"] = f"Firmware {version} is the {sb_family(version)} software, so the model is one of those. " \
+                          + item["how"]
+        out.append(item)
     if not spec and not version and platform != "openvswitch":
         out.append({"key": "version", **GENERIC_VERSION, "how": version_hint or GENERIC_VERSION["how"],
                     "commands": [], "value": ""})
@@ -192,6 +234,9 @@ def cpe_candidates(platform: str, extra: Dict[str, str]) -> List[str]:
         if m:
             out.append(f"cisco:business_{m.group(1)}_firmware")
         return out
+    if platform == "aruba_instant_on":
+        name = io_product(extra.get("model", ""))
+        return [f"hpe:{name}"] if name else []
     if platform == "realtek_router" and model and extra.get("manufacturer"):
         vendor = extra["manufacturer"].strip().lower()
         vendor = _nvd_name(VENDOR_ALIASES.get(vendor, vendor))
@@ -199,6 +244,19 @@ def cpe_candidates(platform: str, extra: Dict[str, str]) -> List[str]:
         names = [name] + ([name.replace("-", "_")] if "-" in name else [])
         return [f"{vendor}:{n}{suffix}" for n in names for suffix in ("_firmware", "")]
     return []
+
+
+def io_product(model: str) -> str:
+    """NVD product name of an Instant On switch's firmware, as NVD files it under vendor 'hpe':
+    '1930 24G 4SFP/SFP+' -> 'aruba_instant_on_1930_24g_4sfp\\/sfp\\+_firmware' (CPE escapes / and +)."""
+    m = (model or "").strip().strip('"')
+    m = re.sub(r"^(?:hpe\s+|aruba\s+)?(?:networking\s+)?(?:instant\s+on\s+)?", "", m, flags=re.I)
+    m = re.sub(r"\s+switch\b.*$|\s+J[A-Z]\d{3}[A-Z]\b.*$", "", m, flags=re.I).strip()
+    if not re.match(r"1[89]\d0\b", m):
+        return ""
+    m = re.sub(r"\s+", "_", m.lower())
+    m = re.sub(r"([/+])", r"\\\1", m)
+    return f"aruba_instant_on_{m}_firmware"
 
 
 MODEL_FIRST = {"cisco_sb", "realtek_router"}      # NVD can only be queried once the model is known

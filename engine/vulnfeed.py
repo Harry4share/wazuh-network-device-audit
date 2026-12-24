@@ -253,6 +253,35 @@ class FeedStore:
             raise FeedError(f"no cached NVD data for {vendor}:{product} (offline mode)")
         return data["cves"]
 
+    def nvd_keyword(self, keyword: str, refresh: bool = False) -> List[dict]:
+        """CVEs whose description contains the keyword phrase, analysed by NVD or not (vendoradv uses this)."""
+        name = f"nvd_kw_{keyword.lower().replace(' ', '_')}.json"
+        data = self._load(name)
+        if (refresh or not self._fresh(data)) and not self.offline:
+            try:
+                out, start, total = [], 0, None
+                while total is None or start < total:
+                    with self.lock:
+                        wait = self._last_nvd + (0.7 if self.key else 6.5) - time.time()
+                        if wait > 0:
+                            time.sleep(wait)
+                        q = urllib.parse.urlencode({"keywordSearch": keyword, "resultsPerPage": 2000,
+                                                    "startIndex": start})
+                        raw = self._get(f"{NVD_URL}?{q}&keywordExactMatch&noRejected", {"apiKey": self.key} if self.key else {},
+                                        timeout=120)
+                        self._last_nvd = time.time()
+                    total = int(raw.get("totalResults", 0))
+                    out += [self._slim(v["cve"]) for v in raw.get("vulnerabilities", [])]
+                    start += int(raw.get("resultsPerPage") or 2000)
+                data = {"fetched": time.time(), "keyword": keyword, "cves": out}
+                self._save(name, data)
+            except FeedError:
+                if not data:
+                    raise
+        if not data:
+            raise FeedError(f"no cached NVD keyword data for '{keyword}' (offline mode)")
+        return data["cves"]
+
     def _fetch_nvd(self, vendor: str, product: str) -> List[dict]:
         """All CVEs whose applicability mentions vendor:product (paged, rate-limited)."""
         delay = 0.7 if self.key else 6.5      # NVD public rate limits
@@ -332,9 +361,15 @@ class FeedStore:
             if not fn.endswith(".json"):
                 continue
             d = self._load(fn) or {}
-            label = {"kev.json": "CISA KEV", "epss.json": "FIRST EPSS"}.get(
-                fn, f"NVD {d.get('vendor', '?')}:{d.get('product', '?')}")
-            size = len(d.get("items", {}) or d.get("cves", []) or [])
+            if not isinstance(d, dict):
+                d = {"advisories": d}
+            label = {"kev.json": "CISA KEV", "epss.json": "FIRST EPSS",
+                     "vendor_advisories.json": "Local vendor advisories"}.get(
+                fn, f"NVD keyword '{d['keyword']}'" if d.get("keyword") else
+                f"CVE records ({fn[4:-5]})" if fn.startswith("cna_") else
+                f"NVD {d.get('vendor', '?')}:{d.get('product', '?')}")
+            size = len(d.get("items", {}) or d.get("cves", []) or d.get("records", {}) or d.get("advisories", [])
+                       or [])
             out["feeds"].append({"name": label, "file": fn, "entries": size,
                                  "updated": time.strftime("%Y-%m-%d %H:%M", time.localtime(d.get("fetched", 0)))
                                  if d.get("fetched") else "never"})
@@ -364,8 +399,71 @@ def model_hits(cve: dict, vendor: str, product: str) -> List[dict]:
 
 
 def correlate(store: FeedStore, platform: str, version: str, features: Dict[str, bool],
-              cpe_override: str = "", any_version: bool = False) -> Tuple[List[dict], str, str]:
-    """Return (vulns, cpe_used, note). any_version: list every CVE for the product (versions can't be compared)."""
+              cpe_override: str = "", any_version: bool = False, devinfo: Optional[Dict[str, str]] = None,
+              advisories: bool = True) -> Tuple[List[dict], str, str]:
+    """Return (vulns, cpe_used, note): NVD matches merged with vendor advisories (vendoradv) for this platform.
+
+    any_version: list every CVE for the product (versions can't be compared)."""
+    try:
+        found, cpe, note = _correlate_nvd(store, platform, version, features, cpe_override, any_version)
+        nvd_error = None
+    except FeedError as exc:
+        found, cpe, note, nvd_error = [], "", "", exc
+    adv = []
+    if advisories and not any_version:
+        try:
+            import vendoradv
+            adv = vendoradv.match(store, platform, version, devinfo or {}, features)  # offline: cache only
+        except ImportError:
+            adv = []
+    if nvd_error is not None and not adv:
+        raise nvd_error
+    if not adv:
+        return found, cpe, note
+    by_id = {v["id"]: v for v in found}
+    added = []
+    for a in adv:
+        v = by_id.get(a["id"])
+        if v:                                   # NVD has it too: keep NVD's record, add the vendor's facts
+            v["source"] = f"NVD + {a['source']}"
+            v["fixed_in"] = v["fixed_in"] or a["fixed_in"]
+            v["fixed_note"] = a.get("fixed_note", "")
+            v["advisories"] = list(dict.fromkeys((a["advisories"] or []) + (v["advisories"] or [])))[:5]
+            continue
+        added.append(a)
+    if added:
+        try:
+            kev = store.kev()
+        except FeedError:
+            kev = {}
+        ep = store.epss([a["id"] for a in added]) if nvd_error is None else {}
+        for a in added:
+            k = kev.get(a["id"])
+            if k:
+                a.update(kev=True, kev_added=k.get("dateAdded"), kev_action=k.get("requiredAction"),
+                         ransomware=k.get("knownRansomwareCampaignUse", "").lower() == "known")
+            e = ep.get(a["id"], {})
+            a["epss"], a["epss_pct"] = e.get("epss"), e.get("percentile")
+            a["priority"] = _priority(a)
+            a["remediation"] = _remediation(a, platform)
+        found += added
+    rank = {"Patch now": 0, "High": 1, "Planned": 2, "Low": 3}
+    found.sort(key=lambda v: (rank[v["priority"]], v["match"] == "unassessed", v["relevance"] != "in_use",
+                              -(v["epss"] or 0), -(v["score"] or 0)))
+    srcs = sorted({a["source"] for a in adv})
+    extra = f"Includes vendor advisories NVD doesn't match by CPE ({', '.join(srcs)})."
+    if nvd_error is not None:
+        extra = f"NVD unavailable ({nvd_error}); showing vendor advisories only."
+    if any(a["match"] == "unassessed" for a in added):
+        extra += (" Release " + version + " is older than every release the vendor assessed in those advisories: "
+                  "it is not confirmed affected or unaffected, and vendors don't patch branches past end of support.")
+    if note.startswith("NVD returned no CVEs at all") or note.startswith("No CPE mapping"):
+        note = ""
+    return found, cpe, (note + " " + extra).strip()
+
+
+def _correlate_nvd(store: FeedStore, platform: str, version: str, features: Dict[str, bool],
+                   cpe_override: str = "", any_version: bool = False) -> Tuple[List[dict], str, str]:
     if cpe_override:
         f = cpe_fields(cpe_override if cpe_override.startswith("cpe:") else f"cpe:2.3:*:{cpe_override}")
         vendor, product = (f[3], f[4]) if len(f) > 4 else (None, None)
@@ -421,7 +519,7 @@ def correlate(store: FeedStore, platform: str, version: str, features: Dict[str,
             "kev_action": (k or {}).get("requiredAction") or c.get("cisaRequiredAction"),
             "ransomware": (k or {}).get("knownRansomwareCampaignUse", "").lower() == "known",
             "advisories": c["advisories"], "nvd": f"https://nvd.nist.gov/vuln/detail/{c['id']}",
-            "relevance": rel, "relevance_note": rel_label,
+            "relevance": rel, "relevance_note": rel_label, "source": "NVD",
         })
     ep = store.epss([v["id"] for v in found]) if found else {}
     for v in found:
@@ -438,7 +536,7 @@ def _priority(v: dict) -> str:
     s, e = v["score"] or 0, v["epss"] or 0
     if v["kev"]:
         return "Patch now"
-    if v["match"] in ("all", "model"):              # possible match: no version, or versions can't be compared
+    if v["match"] in ("all", "model", "unassessed"):  # possible match: versions unknown, not comparable, not assessed
         return "Planned" if s >= 4 else "Low"
     if v["relevance"] == "not_detected":            # the affected feature isn't configured
         return "High" if s >= 9 else "Planned" if s >= 4 else "Low"
@@ -458,8 +556,19 @@ def _remediation(v: dict, platform: str) -> str:
             v.get("last_affected") and f" NVD lists firmware up to {v['last_affected']} as affected." or ""
         parts.append("Listed for this model. The ISP firmware's version can't be compared with the manufacturer's, so "
                      f"confirm with the ISP that the installed firmware includes the fix.{fix}")
+    elif v["match"] in ("unassessed", "advisory"):
+        target = v.get("fixed_note") or (f"{v['fixed_in']} or later" if v.get("fixed_in") else
+                                         f"a release later than {v['last_affected']}" if v.get("last_affected") else
+                                         "the fixed release named in the advisory")
+        if v["match"] == "unassessed":
+            parts.append(f"Not assessed for this release: the vendor lists {v.get('affected_range') or 'later releases'} "
+                         "as affected and does not test or patch branches past end of support. Treat it as affected "
+                         f"and upgrade to {target}.")
+        else:
+            parts.append(f"The vendor lists {v.get('affected_range') or 'this release'} as affected. Upgrade to {target}.")
     elif v["fixed_in"]:
-        parts.append(f"Upgrade to {v['fixed_in']} or later in this release branch.")
+        parts.append(f"Upgrade to {v['fixed_in']} or later in this release branch."
+                     + (f" Vendor: {v['fixed_note']}" if v.get("fixed_note") else ""))
     elif v.get("last_affected"):
         parts.append(f"Upgrade to a release later than {v['last_affected']} (last affected version); check the advisory for the exact fixed build.")
     elif v["match"] == "exact":

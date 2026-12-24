@@ -63,20 +63,30 @@ def platform_areas(pid: str) -> frozenset:
         fns += list(p.custom)
     else:
         fns += list(netaudit.CHECKS.get(pid) or (netaudit.CHECKS.get("opnsense") if pid == "pfsense" else []) or [])
-    for fn in fns:
+    seen = set()
+    while fns:                                  # follow shared helpers, e.g. io_all_checks -> io_checks -> smb_checks
+        fn = fns.pop()
+        if fn in seen:
+            continue
+        seen.add(fn)
         try:
             src = inspect.getsource(fn)
         except (OSError, TypeError):
             continue
         cats |= set(_CAT_RX.findall(src))
-        for helper in re.findall(r"\b([a-z_]+_checks)\(", src):   # shared helpers, e.g. smb_checks(c, r, ...)
+        for helper in re.findall(r"\b([a-z_]+_checks)\(", src):
             fn2 = getattr(platforms, helper, None) if p is not None else getattr(netaudit, helper, None)
-            if fn2:
-                try:
-                    cats |= set(_CAT_RX.findall(inspect.getsource(fn2)))
-                except (OSError, TypeError):
-                    pass
+            if fn2 and fn2 not in seen:
+                fns.append(fn2)
     return frozenset({CAT_TO_AREA[c] for c in cats if c in CAT_TO_AREA} | EXTRA_AREAS.get(pid, set()))
+
+
+def _vendor_platforms() -> Set[str]:
+    try:
+        import vendoradv
+        return {a["platform"] for a in vendoradv.ADVISORIES} | set(vendoradv.FAMILIES)
+    except ImportError:
+        return set()
 
 
 def _role(report, pid: str) -> str:
@@ -120,9 +130,11 @@ def assess(report, pid: str, needs: List[dict], feed_note: str, check_vulns: boo
     elif report.vulns:
         fw = ("issues", f"{len(report.vulns)} known CVE{'s' if len(report.vulns) != 1 else ''}"
               + (" (possible matches, versions not comparable)" if any(v.get("match") == "model" for v in report.vulns)
-                 else ""))
+                 else " (release older than the vendor assessed: not confirmed)"
+                 if all(v.get("match") == "unassessed" for v in report.vulns) else ""))
     else:
-        fw = ("clean", "No known CVEs for this firmware in NVD")
+        fw = ("clean", "No known CVEs for this firmware in NVD" +
+              (" or the vendor's advisories" if pid in _vendor_platforms() else ""))
     out.append({"area": "firmware", "label": "Firmware vulnerabilities", "status": fw[0],
                 "count": len(report.vulns), "detail": fw[1]})
     if truncated:
